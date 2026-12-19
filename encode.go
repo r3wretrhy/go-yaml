@@ -637,6 +637,31 @@ func (e *Encoder) encodeArray(ctx context.Context, value reflect.Value) (*ast.Se
 	return sequence, nil
 }
 
+// quoteMultilineMapKey returns key unchanged unless it is a plain string key
+// containing a line break. Such a key is rendered as a literal block scalar,
+// which cannot be used as an implicit mapping key: the ": " separator and the
+// value end up on the last line of the block content, so the document no
+// longer round-trips. Emit it as a double-quoted scalar instead.
+func quoteMultilineMapKey(key ast.MapKeyNode) ast.MapKeyNode {
+	s, ok := key.(*ast.StringNode)
+	if !ok {
+		return key
+	}
+	switch s.Token.Type {
+	case token.SingleQuoteType, token.DoubleQuoteType:
+		return key
+	}
+	if !strings.ContainsAny(s.Value, "\n\r") {
+		return key
+	}
+	quoted := strconv.Quote(s.Value)
+	node := ast.String(token.New(quoted, quoted, s.Token.Position))
+	if c := s.GetComment(); c != nil {
+		node.SetComment(c)
+	}
+	return node
+}
+
 func (e *Encoder) encodeMapItem(ctx context.Context, item MapItem, column int) (*ast.MappingValueNode, error) {
 	k := reflect.ValueOf(item.Key)
 	v := reflect.ValueOf(item.Value)
@@ -652,7 +677,7 @@ func (e *Encoder) encodeMapItem(ctx context.Context, item MapItem, column int) (
 	}
 	return ast.MappingValue(
 		token.New("", "", e.pos(column)),
-		e.encodeString(k.Interface().(string), column),
+		quoteMultilineMapKey(e.encodeString(k.Interface().(string), column)),
 		value,
 	), nil
 }
@@ -720,7 +745,7 @@ func (e *Encoder) encodeMap(ctx context.Context, value reflect.Value, column int
 		}
 		node.Values = append(node.Values, ast.MappingValue(
 			nil,
-			keyNode,
+			quoteMultilineMapKey(keyNode),
 			encoded,
 		))
 		e.setSmartAnchor(vRef, keyText)
@@ -973,7 +998,7 @@ func (e *Encoder) encodeStruct(ctx context.Context, value reflect.Value, column 
 			}
 			encoded = anchorNode
 		}
-		node.Values = append(node.Values, ast.MappingValue(nil, key, encoded))
+		node.Values = append(node.Values, ast.MappingValue(nil, quoteMultilineMapKey(key), encoded))
 	}
 	if hasInlineAnchorField {
 		node.AddColumn(e.indentNum)
