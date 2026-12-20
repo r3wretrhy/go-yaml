@@ -2177,3 +2177,61 @@ a: &anc !mytag
 func ptr[T any](v T) *T {
 	return &v
 }
+
+type ptrZeroer struct {
+	V int
+}
+
+func (p *ptrZeroer) IsZero() bool {
+	return p.V < 0
+}
+
+func TestMarshalOmitZeroArraysAndPointerZeroer(t *testing.T) {
+	t.Run("zero and non-zero arrays with omitzero tag", func(t *testing.T) {
+		type doc struct {
+			Zero    [3]int `yaml:"zero,omitzero"`
+			NonZero [3]int `yaml:"nonzero,omitzero"`
+			Empty   [0]int `yaml:"empty,omitzero"`
+		}
+		out, err := yaml.Marshal(doc{NonZero: [3]int{0, 1, 0}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		expected := "nonzero:\n- 0\n- 1\n- 0\n"
+		if string(out) != expected {
+			t.Fatalf("unexpected output:\ngot:\n%s\nwant:\n%s", string(out), expected)
+		}
+	})
+
+	t.Run("all zero arrays with OmitZero option", func(t *testing.T) {
+		type doc struct {
+			A [2]string
+			B [4]byte
+		}
+		out, err := yaml.MarshalWithOptions(doc{}, yaml.OmitZero())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(out) != "{}\n" {
+			t.Fatalf("unexpected output: %q", string(out))
+		}
+	})
+
+	t.Run("pointer-receiver IsZeroer with omitzero", func(t *testing.T) {
+		type doc struct {
+			A ptrZeroer `yaml:"a,omitzero"`
+			B ptrZeroer `yaml:"b,omitzero"`
+		}
+		val := doc{A: ptrZeroer{V: -1}, B: ptrZeroer{V: 0}}
+		for _, in := range []interface{}{val, &val} {
+			out, err := yaml.Marshal(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			expected := "b:\n  v: 0\n"
+			if string(out) != expected {
+				t.Fatalf("unexpected output for %T:\ngot:\n%s\nwant:\n%s", in, string(out), expected)
+			}
+		}
+	})
+}

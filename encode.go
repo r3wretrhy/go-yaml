@@ -735,6 +735,8 @@ type IsZeroer interface {
 	IsZero() bool
 }
 
+var isZeroerType = reflect.TypeOf((*IsZeroer)(nil)).Elem()
+
 func (e *Encoder) isOmittedByOmitZero(v reflect.Value) bool {
 	kind := v.Kind()
 	if v.CanInterface() {
@@ -744,12 +746,25 @@ func (e *Encoder) isOmittedByOmitZero(v reflect.Value) bool {
 			}
 			return z.IsZero()
 		}
+		if kind != reflect.Ptr && kind != reflect.Interface {
+			if v.CanAddr() && v.Addr().CanInterface() {
+				if z, ok := v.Addr().Interface().(IsZeroer); ok {
+					return z.IsZero()
+				}
+			} else if reflect.PointerTo(v.Type()).Implements(isZeroerType) {
+				tmp := reflect.New(v.Type())
+				tmp.Elem().Set(v)
+				return tmp.Interface().(IsZeroer).IsZero()
+			}
+		}
 	}
 	switch kind {
 	case reflect.String:
 		return len(v.String()) == 0
 	case reflect.Interface, reflect.Ptr, reflect.Slice, reflect.Map:
 		return v.IsNil()
+	case reflect.Array:
+		return v.IsZero()
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		return v.Int() == 0
 	case reflect.Float32, reflect.Float64:
