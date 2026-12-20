@@ -1543,6 +1543,12 @@ func (d *Decoder) decodeArray(ctx context.Context, dst reflect.Value, src ast.No
 	arrayValue := reflect.New(dst.Type()).Elem()
 	arrayType := dst.Type()
 	elemType := arrayType.Elem()
+	if iter.Len() > arrayValue.Len() {
+		return errors.ErrSyntax(
+			fmt.Sprintf("cannot unmarshal sequence of length %d into %s", iter.Len(), arrayType),
+			src.GetToken(),
+		)
+	}
 	idx := 0
 
 	var foundErr error
@@ -1557,6 +1563,7 @@ func (d *Decoder) decodeArray(ctx context.Context, dst reflect.Value, src ast.No
 				if foundErr == nil {
 					foundErr = err
 				}
+				idx++
 				continue
 			}
 			arrayValue.Index(idx).Set(dstValue)
