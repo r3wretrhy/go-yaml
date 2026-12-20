@@ -22,7 +22,7 @@ func ReferenceReaders(readers ...io.Reader) DecodeOption {
 // ReferenceFiles pass to Decoder that reference to anchor defined by passed files
 func ReferenceFiles(files ...string) DecodeOption {
 	return func(d *Decoder) error {
-		d.referenceFiles = files
+		d.referenceFiles = append(d.referenceFiles, files...)
 		return nil
 	}
 }
@@ -30,7 +30,7 @@ func ReferenceFiles(files ...string) DecodeOption {
 // ReferenceDirs pass to Decoder that reference to anchor defined by files under the passed dirs
 func ReferenceDirs(dirs ...string) DecodeOption {
 	return func(d *Decoder) error {
-		d.referenceDirs = dirs
+		d.referenceDirs = append(d.referenceDirs, dirs...)
 		return nil
 	}
 }

@@ -2,6 +2,8 @@ package yaml_test
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"context"
 	"fmt"
 	"io"
@@ -1648,6 +1650,55 @@ func TestDecoder_AnchorFiles(t *testing.T) {
 	}
 	if v.A.C != "hello" {
 		t.Fatal("failed to decode by reference dirs")
+	}
+}
+
+func TestDecoder_MultipleReferenceFiles(t *testing.T) {
+	dir := t.TempDir()
+	fileA := filepath.Join(dir, "a.yml")
+	fileB := filepath.Join(dir, "b.yml")
+	if err := os.WriteFile(fileA, []byte("first: &first 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(fileB, []byte("second: &second 2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	buf := bytes.NewBufferString("a: *first\nb: *second\n")
+	dec := yaml.NewDecoder(buf, yaml.ReferenceFiles(fileA), yaml.ReferenceFiles(fileB))
+	var v struct {
+		A int
+		B int
+	}
+	if err := dec.Decode(&v); err != nil {
+		t.Fatalf("%+v", err)
+	}
+	if v.A != 1 || v.B != 2 {
+		t.Fatalf("unexpected decoded values: %+v", v)
+	}
+}
+
+func TestDecoder_MultipleReferenceDirs(t *testing.T) {
+	dirA := t.TempDir()
+	dirB := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dirA, "a.yml"), []byte("first: &first 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dirB, "b.yml"), []byte("second: &second 2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	buf := bytes.NewBufferString("a: *first\nb: *second\n")
+	dec := yaml.NewDecoder(buf, yaml.ReferenceDirs(dirA), yaml.ReferenceDirs(dirB))
+	var v struct {
+		A int
+		B int
+	}
+	if err := dec.Decode(&v); err != nil {
+		t.Fatalf("%+v", err)
+	}
+	if v.A != 1 || v.B != 2 {
+		t.Fatalf("unexpected decoded values: %+v", v)
 	}
 }
 
