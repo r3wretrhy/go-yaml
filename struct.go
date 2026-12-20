@@ -118,11 +118,13 @@ func structFieldMap(structType reflect.Type) (StructFieldMap, error) {
 			continue
 		}
 		sf := structField(field)
-		if _, exists := renderNameMap[sf.RenderName]; exists {
-			return nil, fmt.Errorf("duplicated struct field name %s", sf.RenderName)
+		if !sf.IsInline {
+			if _, exists := renderNameMap[sf.RenderName]; exists {
+				return nil, fmt.Errorf("duplicated struct field name %s", sf.RenderName)
+			}
+			renderNameMap[sf.RenderName] = struct{}{}
 		}
 		fieldMap[sf.FieldName] = sf
-		renderNameMap[sf.RenderName] = struct{}{}
 	}
 	return fieldMap, nil
 }
