@@ -33,6 +33,9 @@ func PathString(s string) (*Path, error) {
 		c := buf[cursor]
 		switch c {
 		case '$':
+			if builder.root != nil {
+				return nil, fmt.Errorf("specified '$' at %d: %w", cursor, ErrInvalidPathString)
+			}
 			builder = builder.Root()
 			cursor++
 		case '.':
