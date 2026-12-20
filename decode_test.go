@@ -4169,3 +4169,31 @@ func TestIssue735(t *testing.T) {
 		}
 	})
 }
+
+func TestDecodeArrayLengthOverflow(t *testing.T) {
+	t.Run("sequence longer than fixed array", func(t *testing.T) {
+		var v struct {
+			A [2]int
+		}
+		err := yaml.Unmarshal([]byte("a: [1, 2, 3]\n"), &v)
+		if err == nil {
+			t.Fatal("expected error when decoding 3 elements into [2]int, got nil")
+		}
+	})
+	t.Run("non-empty sequence into zero-length array", func(t *testing.T) {
+		var v [0]int
+		err := yaml.Unmarshal([]byte("[1]\n"), &v)
+		if err == nil {
+			t.Fatal("expected error when decoding 1 element into [0]int, got nil")
+		}
+	})
+	t.Run("sequence shorter than fixed array", func(t *testing.T) {
+		var v [3]int
+		if err := yaml.Unmarshal([]byte("[1, 2]\n"), &v); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if v != [3]int{1, 2, 0} {
+			t.Fatalf("got %v, want [1 2 0]", v)
+		}
+	})
+}
